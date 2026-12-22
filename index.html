@@ -1,0 +1,166 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support cancellation form</title>
+  <style>* { box-sizing: border-box }
+body {
+  margin: 0;
+  color: #192f38;
+  font: 15px/1.4 "Segoe UI", sans-serif;
+  background: radial-gradient(ellipse at top left, #c9ebe3, transparent 65%), #e4ecf2;
+}
+main { min-height: 100dvh; display: grid; place-items: center }
+dialog {
+  width: min(620px, 96vw);
+  max-height: 94dvh;
+  padding: 24px clamp(18px, 5vw, 38px) 28px;
+  border: none;
+  border-radius: 22px;
+  color: inherit;
+  box-shadow: 0 20px 70px #12313e33;
+}
+dialog::backdrop { background: #16374742 }
+header { text-align: center }
+.logo {
+  margin: auto;
+  width: 96px;
+  padding: 10px;
+  background: #eff9f6;
+  color: #08685d;
+  border: 1px dashed #75aea6;
+  border-radius: 10px;
+  font: bold 12px/1.5 "Segoe UI", sans-serif;
+  letter-spacing: 2px;
+}
+h1 { margin: 10px 0 20px; font-size: clamp(21px, 4vw, 27px); letter-spacing: -.6px }
+h2 { font-size: 19px; border-top: 1px solid #dce6e8; padding-top: 16px; margin: 20px 0 12px }
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 12px 16px }
+label { grid-column: span 2; font-weight: 600; font-size: 14px }
+.half { grid-column: span 3 }
+.full { grid-column: 1 / -1; width: 100% }
+input {
+  display: block;
+  margin-top: 5px;
+  border: 1px solid #afc1c8;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: 16px/1.4 "Segoe UI", sans-serif;
+  color: inherit;
+  width: 100%;
+}
+input::placeholder { color: #697980 }
+.money { display: block; position: relative }
+.money::before { content: "$"; position: absolute; left: 13px; top: 11px }
+.money input { padding-left: 30px }
+p, small { color: #516671; font-weight: 400; font-size: 13px }
+button { border: none; border-radius: 10px; padding: 13px 22px; background: #096d61; color: white; font: inherit; font-weight: 600; cursor: pointer }
+button:hover { background: #075449 }
+button[type=submit] { background: #000; color: #fff }
+#close { position: absolute; top: 12px; right: 12px; background: transparent; color: #435c67; font: 26px/40px Arial; width: 40px; padding: 0 }
+#close:hover { background: #edf4f5 }
+input:focus, button:focus-visible { outline: 3px solid #168880; outline-offset: 2px }
+output:not(:empty) { display: block; margin-top: 12px; color: #08685d }
+@media (max-width: 520px) {
+  label, .half { grid-column: 1 / -1 }
+}
+</style>
+  
+</head>
+<body>
+  <main><button id="open" type="button">Open cancellation form</button></main>
+  <dialog aria-labelledby="title">
+    <button type="button" id="close" aria-label="Close form">&times;</button>
+    <header>
+      <img src="logo/logo.jpg" alt="Logo" hidden style="max-width:160px;max-height:80px" onload="this.hidden=false;this.nextElementSibling.hidden=true">
+      <div class="logo">LOGO</div>
+      <h1 id="title" tabindex="-1" autofocus>Support cancellation form</h1>
+    </header>
+    <form autocomplete="off">
+      <div class="grid">
+        <label class="half">Name<input required autocomplete="name" placeholder="Full name"></label>
+        <label class="half">Email<input required type="email" autocomplete="email" placeholder="you@example.com"></label>
+        <label class="full">Address<input required autocomplete="street-address" placeholder="Street address, apartment or suite"></label>
+        <label>City<input required autocomplete="address-level2"></label>
+        <label>State<input required autocomplete="address-level1"></label>
+        <label>ZIP code<input required autocomplete="postal-code" pattern="[0-9]{5}(-[0-9]{4})?" title="Enter 5 digits or ZIP+4" placeholder="12345"></label>
+        <label class="full">Phone number<input required type="tel" autocomplete="tel" placeholder="(555) 123-4567"></label>
+      </div>
+      <h2>Refund details</h2>
+      <div class="grid">
+        <label class="full">Bank name<input required placeholder="Bank name only"></label>
+        <label class="half">Additional field 1 <small>(optional)</small><input></label>
+        <label class="half">Additional field 2 <small>(optional)</small><input></label>
+        <label class="full">Refund amount (USD)<span class="money"><input required type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00"></span></label>
+      </div>
+      <p>Submissions are saved in Google Sheets for review. Leave out account numbers, card details and passwords.</p>
+      <button class="full" type="submit">Submit</button>
+      <output role="status"></output>
+    </form>
+  </dialog>
+<script>const dialog = document.querySelector('dialog');
+const form = document.querySelector('form');
+const statusMessage = form.querySelector('output');
+
+document.querySelector('#open').onclick = () => dialog.showModal();
+document.querySelector('#close').onclick = () => dialog.close();
+dialog.addEventListener('close', () => {
+  form.reset();
+  form.querySelectorAll('input').forEach(input => input.setCustomValidity(''));
+  statusMessage.value = '';
+});
+
+form.addEventListener('input', ({ target }) => {
+  statusMessage.value = '';
+  target.setCustomValidity('');
+  if (target.required && target.value && !target.value.trim()) {
+    target.setCustomValidity('Enter a value.');
+  }
+  if (target.type === 'tel' && target.value.replace(/\D/g, '').length < 7) {
+    target.setCustomValidity('Enter a phone number with at least seven digits.');
+  }
+});
+
+const submit = form.querySelector('[type=submit]');
+const closeButton = document.querySelector('#close');
+const live = !!window.google?.script?.run;
+if (!live) {
+
+  form.querySelector('p').textContent = 'Local preview only. Use sample data. Nothing will be sent.';
+}
+dialog.addEventListener('cancel', event => {
+  if (submit.disabled) event.preventDefault();
+});
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  if (!live) {
+    statusMessage.value = 'Checks passed. Nothing was sent.';
+    return;
+  }
+  const inputs = [...form.querySelectorAll('input')];
+  function finish(message) {
+    submit.disabled = closeButton.disabled = false;
+    inputs.forEach(input => input.readOnly = false);
+    statusMessage.value = message;
+    statusMessage.scrollIntoView({ block: 'nearest' });
+  }
+  submit.disabled = closeButton.disabled = true;
+  inputs.forEach(input => input.readOnly = true);
+  statusMessage.value = 'Saving...';
+  google.script.run.withSuccessHandler(() => {
+    form.reset();
+    finish('Request saved for review. No refund or cancellation has been processed.');
+  }).withFailureHandler(() => {
+    finish('Could not confirm saving. Contact support before resubmitting.');
+  }).saveRequest(inputs.map(input => input.value.trim()));
+});
+
+dialog.showModal();
+</script></body>
+</html>
+
+
+
