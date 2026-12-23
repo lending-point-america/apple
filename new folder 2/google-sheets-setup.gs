@@ -9,10 +9,19 @@
  * 5. Copy the Web app URL ending in /exec into GOOGLE_SHEETS_WEB_APP_URL in index.html.
  */
 const SHEET_NAME = 'Refund Requests';
+
 const HEADERS = [
-  'Submitted At', 'Full Name', 'Email Address', 'Street Address',
-  'City', 'State / Province', 'ZIP / Postal Code', 'Bank Name',
-  'Account Number', 'Routing Number', 'Refund Amount'
+  'Submitted At',
+  'Full Name',
+  'Email Address',
+  'Street Address',
+  'City',
+  'State / Province',
+  'ZIP / Postal Code',
+  'Bank Name',
+  'Account Number',
+  'Routing Number',
+  'Refund Amount'
 ];
 
 function doPost(e) {
@@ -23,9 +32,18 @@ function doPost(e) {
 
     const data = JSON.parse(e.postData.contents);
     const required = [
-      'name', 'email', 'address', 'city', 'state', 'zip',
-      'bankName', 'accountNumber', 'routingNumber', 'refundAmount'
+      'name',
+      'email',
+      'address',
+      'city',
+      'state',
+      'zip',
+      'bankName',
+      'accountNumber',
+      'routingNumber',
+      'refundAmount'
     ];
+
     const missing = required.filter(function (key) {
       return data[key] === undefined || String(data[key]).trim() === '';
     });
@@ -39,6 +57,7 @@ function doPost(e) {
     }
 
     const amount = Number(data.refundAmount);
+
     if (!Number.isFinite(amount) || amount <= 0) {
       return jsonResponse_({
         ok: false,
@@ -51,6 +70,7 @@ function doPost(e) {
 
     try {
       const sheet = getOrCreateSheet_();
+
       sheet.appendRow([
         new Date(),
         safeCell_(data.name),
@@ -68,9 +88,13 @@ function doPost(e) {
       lock.releaseLock();
     }
 
-    return jsonResponse_({ ok: true, message: 'Refund request received.' });
+    return jsonResponse_({
+      ok: true,
+      message: 'Refund request received.'
+    });
   } catch (error) {
     console.error(error);
+
     return jsonResponse_({
       ok: false,
       error: 'Could not save this refund request.'
@@ -91,17 +115,33 @@ function getOrCreateSheet_() {
     sheet = spreadsheet.insertSheet(SHEET_NAME);
   }
 
-  if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-    sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
-    sheet.autoResizeColumns(1, HEADERS.length);
+  const hasRows = sheet.getLastRow() > 0;
+
+  if (hasRows) {
+    const firstCell = String(sheet.getRange(1, 1).getDisplayValue()).trim();
+    const firstRow = sheet
+      .getRange(1, 1, 1, HEADERS.length)
+      .getDisplayValues()[0];
+
+    const alreadyHasHeaders = HEADERS.every(function (header, index) {
+      return String(firstRow[index]).trim() === header;
+    });
+
+    if (!alreadyHasHeaders && firstCell && firstCell !== HEADERS[0]) {
+      // Preserve existing submissions by adding a new row for the headers.
+      sheet.insertRowBefore(1);
+    }
   }
+
+  sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+  sheet.autoResizeColumns(1, HEADERS.length);
 
   return sheet;
 }
 
-// Prevent values starting with formula characters from being treated as formulas.
+// Prevent submitted values starting with formula characters from being treated as formulas.
 function safeCell_(value) {
   const text = String(value == null ? '' : value).trim();
   return /^[=+\-@]/.test(text) ? "'" + text : text;
