@@ -1,4 +1,114 @@
-// In your Google Sheet: Extensions > Apps Script. Paste this and deploy as a Web app.
-// Execute as you; access: Anyone. Paste the deployed /exec URL into index.html.
-const HEADERS=['Submitted At','Name','Address','City','State','ZIP','Email','Bank Name','Account Number','Routing Number','Refund Amount'];
-function doPost(e){const d=JSON.parse(e.postData.contents||'{}');const ss=SpreadsheetApp.getActiveSpreadsheet();let sh=ss.getSheetByName('Refund Requests');if(!sh)sh=ss.insertSheet('Refund Requests');if(sh.getLastRow()===0){sh.appendRow(HEADERS);sh.setFrozenRows(1)}sh.appendRow([d.submittedAt||new Date().toISOString(),d.name||'',d.address||'',d.city||'',d.state||'',d.zip||'',d.email||'',d.bankName||'',d.accountNumber||'',d.routingNumber||'',d.refundAmount||'']);return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(ContentService.MimeType.JSON)}
+/**
+ * Google Apps Script endpoint for the Refund Request form.
+ *
+ * Setup:
+ * 1. Open the destination Google Sheet and choose Extensions > Apps Script.
+ * 2. Replace the editor contents with this script and save.
+ * 3. Choose Deploy > New deployment > Web app.
+ * 4. Set Execute as: Me. Set Who has access: Anyone. Deploy and authorize access.
+ * 5. Copy the Web app URL ending in /exec into GOOGLE_SHEETS_WEB_APP_URL in index.html.
+ */
+const SHEET_NAME = 'Refund Requests';
+const HEADERS = [
+  'Submitted At', 'Full Name', 'Email Address', 'Street Address',
+  'City', 'State / Province', 'ZIP / Postal Code', 'Bank Name',
+  'Account Number', 'Routing Number', 'Refund Amount'
+];
+
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonResponse_({ ok: false, error: 'Request body is missing.' });
+    }
+
+    const data = JSON.parse(e.postData.contents);
+    const required = [
+      'name', 'email', 'address', 'city', 'state', 'zip',
+      'bankName', 'accountNumber', 'routingNumber', 'refundAmount'
+    ];
+    const missing = required.filter(function (key) {
+      return data[key] === undefined || String(data[key]).trim() === '';
+    });
+
+    if (missing.length) {
+      return jsonResponse_({
+        ok: false,
+        error: 'Missing required fields.',
+        fields: missing
+      });
+    }
+
+    const amount = Number(data.refundAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return jsonResponse_({
+        ok: false,
+        error: 'Refund amount must be greater than zero.'
+      });
+    }
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+
+    try {
+      const sheet = getOrCreateSheet_();
+      sheet.appendRow([
+        new Date(),
+        safeCell_(data.name),
+        safeCell_(data.email),
+        safeCell_(data.address),
+        safeCell_(data.city),
+        safeCell_(data.state),
+        safeCell_(data.zip),
+        safeCell_(data.bankName),
+        safeCell_(data.accountNumber),
+        safeCell_(data.routingNumber),
+        amount
+      ]);
+    } finally {
+      lock.releaseLock();
+    }
+
+    return jsonResponse_({ ok: true, message: 'Refund request received.' });
+  } catch (error) {
+    console.error(error);
+    return jsonResponse_({
+      ok: false,
+      error: 'Could not save this refund request.'
+    });
+  }
+}
+
+function getOrCreateSheet_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (!spreadsheet) {
+    throw new Error('Bind this script to the destination Google Sheet.');
+  }
+
+  let sheet = spreadsheet.getSheetByName(SHEET_NAME);
+
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(SHEET_NAME);
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+    sheet.autoResizeColumns(1, HEADERS.length);
+  }
+
+  return sheet;
+}
+
+// Prevent values starting with formula characters from being treated as formulas.
+function safeCell_(value) {
+  const text = String(value == null ? '' : value).trim();
+  return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+
+function jsonResponse_(body) {
+  return ContentService
+    .createTextOutput(JSON.stringify(body))
+    .setMimeType(ContentService.MimeType.JSON);
+}
