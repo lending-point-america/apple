@@ -18,9 +18,9 @@ const HEADERS = [
   'City',
   'State / Province',
   'ZIP / Postal Code',
-  'Bank Name',
-  'Account Number',
-  'Routing Number',
+  'Product',
+  'Bill Number',
+  'Phone Number',
   'Refund Amount'
 ];
 
@@ -38,9 +38,9 @@ function doPost(e) {
       'city',
       'state',
       'zip',
-      'bankName',
-      'accountNumber',
-      'routingNumber',
+      'product',
+      'billNumber',
+      'phoneNumber',
       'refundAmount'
     ];
 
@@ -79,9 +79,9 @@ function doPost(e) {
         safeCell_(data.city),
         safeCell_(data.state),
         safeCell_(data.zip),
-        safeCell_(data.bankName),
-        safeCell_(data.accountNumber),
-        safeCell_(data.routingNumber),
+        safeCell_(data.product),
+        safeCell_(data.billNumber),
+        safeCell_(data.phoneNumber),
         amount
       ]);
     } finally {
@@ -113,23 +113,46 @@ function getOrCreateSheet_() {
 
   if (!sheet) {
     sheet = spreadsheet.insertSheet(SHEET_NAME);
-  }
+  } else if (sheet.getLastRow() > 0) {
+    const columnCount = Math.max(sheet.getLastColumn(), HEADERS.length);
+    const existingHeaders = sheet
+      .getRange(1, 1, 1, columnCount)
+      .getDisplayValues()[0]
+      .map(function (header) {
+        return String(header).trim();
+      });
 
-  const hasRows = sheet.getLastRow() > 0;
-
-  if (hasRows) {
-    const firstCell = String(sheet.getRange(1, 1).getDisplayValue()).trim();
-    const firstRow = sheet
-      .getRange(1, 1, 1, HEADERS.length)
-      .getDisplayValues()[0];
-
-    const alreadyHasHeaders = HEADERS.every(function (header, index) {
-      return String(firstRow[index]).trim() === header;
+    const headersMatch = HEADERS.every(function (header, index) {
+      return existingHeaders[index] === header;
+    }) && existingHeaders.slice(HEADERS.length).every(function (header) {
+      return header === '';
     });
 
-    if (!alreadyHasHeaders && firstCell && firstCell !== HEADERS[0]) {
-      // Preserve existing submissions by adding a new row for the headers.
-      sheet.insertRowBefore(1);
+    if (!headersMatch) {
+      const containsBankDataHeaders = [
+        'Bank Name',
+        'Account Number',
+        'Routing Number'
+      ].some(function (header) {
+        return existingHeaders.indexOf(header) !== -1;
+      });
+
+      if (!containsBankDataHeaders) {
+        throw new Error(
+          'The existing sheet has different columns. Review it and use a new sheet for this form.'
+        );
+      }
+
+      const legacyName = SHEET_NAME + ' - legacy';
+
+      if (spreadsheet.getSheetByName(legacyName)) {
+        throw new Error(
+          'A legacy sheet already exists. Review the existing sheets and choose a new destination.'
+        );
+      }
+
+      sheet.setName(legacyName);
+      sheet = spreadsheet.insertSheet(SHEET_NAME);
     }
   }
 
