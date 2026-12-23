@@ -18,7 +18,7 @@ const HEADERS = [
   'City',
   'State / Province',
   'ZIP / Postal Code',
-  'Product',
+  'bank',
   'Bill Number',
   'Phone Number',
   'Refund Amount'
