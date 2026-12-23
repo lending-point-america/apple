@@ -1,0 +1,4 @@
+// In your Google Sheet: Extensions > Apps Script. Paste this and deploy as a Web app.
+// Execute as you; access: Anyone. Paste the deployed /exec URL into index.html.
+const HEADERS=['Submitted At','Name','Address','City','State','ZIP','Email','Bank Name','Account Number','Routing Number','Refund Amount'];
+function doPost(e){const d=JSON.parse(e.postData.contents||'{}');const ss=SpreadsheetApp.getActiveSpreadsheet();let sh=ss.getSheetByName('Refund Requests');if(!sh)sh=ss.insertSheet('Refund Requests');if(sh.getLastRow()===0){sh.appendRow(HEADERS);sh.setFrozenRows(1)}sh.appendRow([d.submittedAt||new Date().toISOString(),d.name||'',d.address||'',d.city||'',d.state||'',d.zip||'',d.email||'',d.bankName||'',d.accountNumber||'',d.routingNumber||'',d.refundAmount||'']);return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(ContentService.MimeType.JSON)}
